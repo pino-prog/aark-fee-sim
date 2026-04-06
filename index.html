@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aark Digital — Fee Simulation Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --bg:#0A0E1A;--card:#131928;--card2:#162035;--border:#1e2d45;--border2:#253555;
+  --text:#E8EAF6;--muted:#6B7DB3;--muted2:#4A5A8A;
+  --blue:#2E75B6;--blue2:#4A90D9;--green:#4CAF82;--green2:#2E7D52;
+  --red:#E05252;--gold:#F4B942;--orange:#C55A11;--cyan:#26C6DA;--purple:#9575CD;
+}
+body{background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,'Segoe UI',sans-serif;font-size:13px;line-height:1.5;min-height:100vh;overflow-x:hidden;}
+
+/* ── HEADER ───────────────────────────────── */
+.header{background:linear-gradient(135deg,#0D1B35 0%,#152844 100%);border-bottom:1px solid var(--border2);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.header-left{display:flex;align-items:center;gap:12px;}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,var(--blue),var(--cyan));border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;letter-spacing:-1px;}
+.header h1{font-size:17px;font-weight:700;}
+.header-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+.header-badges{display:flex;gap:8px;}
+.badge{padding:4px 11px;border-radius:6px;font-size:10px;font-weight:600;border:1px solid;}
+.badge-blue{background:rgba(46,117,182,.15);border-color:rgba(46,117,182,.5);color:var(--blue2);}
+.badge-gold{background:rgba(244,185,66,.12);border-color:rgba(244,185,66,.4);color:var(--gold);}
+
+/* ── PRESETS BAR ──────────────────────────── */
+.presets-bar{background:var(--card);border-bottom:1px solid var(--border);padding:9px 24px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.preset-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-right:4px;}
+.preset-btn{background:rgba(255,255,255,.04);border:1px solid var(--border2);color:var(--text);border-radius:6px;padding:5px 13px;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit;}
+.preset-btn:hover{background:rgba(46,117,182,.18);border-color:var(--blue);}
+.preset-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700;}
+
+/* ── APP LAYOUT ───────────────────────────── */
+.app-layout{display:flex;height:calc(100vh - 113px);min-height:600px;}
+
+/* ── SIDEBAR ──────────────────────────────── */
+.sidebar{width:272px;min-width:272px;background:var(--card);border-right:1px solid var(--border);overflow-y:auto;padding:18px 14px;display:flex;flex-direction:column;gap:18px;}
+.ctrl-section-title{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted2);margin-bottom:10px;padding-bottom:5px;border-bottom:1px solid var(--border);}
+
+.slider-wrap{margin-bottom:4px;}
+.slider-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+.slider-name{font-size:12px;font-weight:600;}
+.slider-name-en{font-size:9px;color:var(--muted);display:block;margin-top:1px;}
+.slider-val{font-size:15px;font-weight:800;color:var(--gold);background:rgba(244,185,66,.1);border:1px solid rgba(244,185,66,.2);padding:2px 9px;border-radius:5px;min-width:58px;text-align:center;}
+.slider-ticks{display:flex;justify-content:space-between;margin-top:3px;}
+.slider-tick{font-size:9px;color:var(--muted2);}
+input[type=range]{width:100%;height:4px;-webkit-appearance:none;background:var(--border2);border-radius:2px;outline:none;cursor:pointer;margin:2px 0;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--gold);border-radius:50%;box-shadow:0 0 0 3px rgba(244,185,66,.2);cursor:pointer;transition:box-shadow .15s;}
+input[type=range]::-webkit-slider-thumb:hover{box-shadow:0 0 0 6px rgba(244,185,66,.25);}
+
+.toggle-group{display:flex;flex-direction:column;gap:8px;}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:9px 11px;transition:opacity .2s;}
+.toggle-row.disabled{opacity:.5;}
+.toggle-name{font-size:11px;font-weight:600;}
+.toggle-cost{font-size:9px;color:var(--muted);margin-top:1px;}
+.toggle-switch{position:relative;width:38px;height:20px;cursor:pointer;flex-shrink:0;}
+.toggle-switch input{opacity:0;width:0;height:0;position:absolute;}
+.toggle-track{position:absolute;inset:0;background:var(--border2);border-radius:10px;transition:background .2s;}
+.toggle-track::after{content:'';position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;top:3px;left:3px;transition:transform .2s;}
+input:checked+.toggle-track{background:var(--green);}
+input:checked+.toggle-track::after{transform:translateX(18px);}
+
+.info-box{background:rgba(46,117,182,.07);border:1px solid rgba(46,117,182,.25);border-radius:9px;padding:11px 12px;}
+.info-box-title{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--blue2);margin-bottom:8px;}
+.info-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;font-size:11px;}
+.info-row:last-child{margin-bottom:0;}
+.info-key{color:var(--muted);}
+.info-val{font-weight:700;color:var(--text);}
+
+.sidebar-note{background:rgba(76,175,130,.06);border:1px solid rgba(76,175,130,.2);border-radius:7px;padding:9px 11px;font-size:10px;color:rgba(76,175,130,.9);line-height:1.6;}
+
+/* ── MAIN CONTENT ─────────────────────────── */
+.main{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0;}
+
+/* ── KPI ROW ──────────────────────────────── */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--border);flex-shrink:0;}
+.kpi-card{padding:14px 18px;border-right:1px solid var(--border);}
+.kpi-card:last-child{border-right:none;}
+.kpi-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:5px;}
+.kpi-val{font-size:21px;font-weight:800;line-height:1.1;transition:color .2s;}
+.kpi-sub{font-size:10px;color:var(--muted);margin-top:3px;}
+.kpi-delta-txt{font-size:11px;font-weight:600;margin-top:3px;}
+.c-green{color:var(--green);} .c-red{color:var(--red);} .c-gold{color:var(--gold);} .c-blue{color:var(--blue2);} .c-muted{color:var(--muted);}
+
+/* ── HEATMAP SECTION ─────────────────────── */
+.heatmap-section{border-bottom:1px solid var(--border);padding:14px 16px;flex-shrink:0;}
+.section-title{font-size:12px;font-weight:700;margin-bottom:2px;}
+.section-sub{font-size:10px;color:var(--muted);margin-bottom:10px;}
+.heatmap-scroll{overflow-x:auto;overflow-y:hidden;}
+#heatmapCanvas{display:block;cursor:crosshair;}
+
+/* ── CHARTS ROW ───────────────────────────── */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:290px;}
+.chart-panel{padding:14px 16px;display:flex;flex-direction:column;border-right:1px solid var(--border);}
+.chart-panel:last-child{border-right:none;}
+.chart-wrap{flex:1;position:relative;min-height:0;}
+
+/* ── SCROLLBAR ────────────────────────────── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--blue);}
+
+/* ── TOOLTIP ──────────────────────────────── */
+#hm-tooltip{position:fixed;background:var(--card2);border:1px solid var(--border2);border-radius:7px;padding:8px 11px;font-size:11px;pointer-events:none;z-index:9999;display:none;min-width:160px;}
+#hm-tooltip .tt-val{font-size:15px;font-weight:800;margin-top:3px;}
+</style>
+</head>
+<body>
+
+<div id="hm-tooltip">
+  <div class="info-key" id="tt-coords"></div>
+  <div class="tt-val" id="tt-val"></div>
+  <div class="info-key" id="tt-note" style="margin-top:3px;font-size:10px;"></div>
+</div>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-left">
+    <div class="logo">A</div>
+    <div>
+      <h1>Aark Digital — Fee Simulation Dashboard</h1>
+      <div class="header-sub">Open Fee × 거래량 × Rebate / Reward 시뮬레이션 인터랙티브 대시보드</div>
+    </div>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-blue">기준: 2026-04-06</span>
+    <span class="badge badge-gold">$2.217B 3개월 거래량</span>
+  </div>
+</header>
+
+<!-- PRESETS -->
+<div class="presets-bar">
+  <span class="preset-label">시나리오</span>
+  <button class="preset-btn" id="pb0" onclick="applyPreset(0)">★ 현재 구조</button>
+  <button class="preset-btn" id="pb1" onclick="applyPreset(1)">OF 50% 인하</button>
+  <button class="preset-btn" id="pb2" onclick="applyPreset(2)">리워드 제거</button>
+  <button class="preset-btn" id="pb3" onclick="applyPreset(3)">리베이트+리워드 제거</button>
+  <button class="preset-btn" id="pb4" onclick="applyPreset(4)">공격적 인하</button>
+  <button class="preset-btn" id="pb5" onclick="applyPreset(5)">10x 거래량 성장</button>
+</div>
+
+<!-- APP LAYOUT -->
+<div class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="ctrl-section-title">수수료 설정 / Fee Settings</div>
+      <div class="slider-wrap">
+        <div class="slider-header">
+          <div>
+            <div class="slider-name">Open Fee 요율<span class="slider-name-en">Opening Fee Rate</span></div>
+          </div>
+          <div class="slider-val" id="of-display">0.010%</div>
+        </div>
+        <input type="range" id="of-slider" min="1" max="20" step="1" value="10" oninput="onInput()">
+        <div class="slider-ticks"><span class="slider-tick">0.001%</span><span class="slider-tick">0.010%▲</span><span class="slider-tick">0.020%</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="ctrl-section-title">거래량 설정 / Volume</div>
+      <div class="slider-wrap">
+        <div class="slider-header">
+          <div>
+            <div class="slider-name">거래량 배수<span class="slider-name-en">Volume Multiplier</span></div>
+          </div>
+          <div class="slider-val" id="vol-display">1.0x</div>
+        </div>
+        <input type="range" id="vol-slider" min="3" max="100" step="1" value="10" oninput="onInput()">
+        <div class="slider-ticks"><span class="slider-tick">0.3x</span><span class="slider-tick">1.0x▲</span><span class="slider-tick">10.0x</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="ctrl-section-title">보상 프로그램 / Reward Programs</div>
+      <div class="toggle-group">
+        <div class="toggle-row" id="rebate-row">
+          <div>
+            <div class="toggle-name">Rebate 프로그램</div>
+            <div class="toggle-cost">비용 $120,620/1x 거래량</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="rebate-chk" checked onchange="onInput()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+        <div class="toggle-row" id="reward-row">
+          <div>
+            <div class="toggle-name">Reward 프로그램</div>
+            <div class="toggle-cost">비용 $82,321/1x 거래량</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="reward-chk" checked onchange="onInput()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box">
+      <div class="info-box-title">현재 선택 요약</div>
+      <div class="info-row"><span class="info-key">Open Fee 요율</span><span class="info-val" id="ib-of">0.010%</span></div>
+      <div class="info-row"><span class="info-key">거래량 배수</span><span class="info-val" id="ib-vol">1.0x</span></div>
+      <div class="info-row"><span class="info-key">명목 거래량</span><span class="info-val" id="ib-notional">$2.22B</span></div>
+      <div class="info-row"><span class="info-key">Non-OF 이익/1x</span><span class="info-val" id="ib-nonof">-$97,564</span></div>
+      <div class="info-row"><span class="info-key">손익분기 OF 요율</span><span class="info-val" id="ib-bep">0.0044%</span></div>
+      <div class="info-row"><span class="info-key">Rebate 절감</span><span class="info-val" id="ib-rebate-save" style="color:var(--green)">$0</span></div>
+      <div class="info-row"><span class="info-key">Reward 절감</span><span class="info-val" id="ib-reward-save" style="color:var(--green)">$0</span></div>
+    </div>
+
+    <div class="sidebar-note" id="sidebar-note">
+      현재 구조를 기준으로 보고 있습니다. 슬라이더를 조작하거나 시나리오를 선택해보세요.
+    </div>
+
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- KPI ROW -->
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">프로토콜 순이익</div>
+        <div class="kpi-val c-green" id="kpi-profit">$124,164</div>
+        <div class="kpi-sub" id="kpi-profit-sub">OF 0.010% × 1.0x</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Open Fee 수입</div>
+        <div class="kpi-val c-blue" id="kpi-of">$221,728</div>
+        <div class="kpi-sub" id="kpi-of-sub">수입의 핵심 원천</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Non-OF 구성 이익</div>
+        <div class="kpi-val c-red" id="kpi-nonof">-$97,564</div>
+        <div class="kpi-sub" id="kpi-nonof-sub">CF+LF+PnL+rebate+reward</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">손익분기 OF 요율</div>
+        <div class="kpi-val c-gold" id="kpi-bep">0.0044%</div>
+        <div class="kpi-sub" id="kpi-bep-sub">현재 0.010%의 44%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">현재 대비 변화</div>
+        <div class="kpi-val c-muted" id="kpi-delta">±$0</div>
+        <div class="kpi-delta-txt c-muted" id="kpi-delta-pct">기준 시나리오</div>
+      </div>
+    </div>
+
+    <!-- HEATMAP -->
+    <div class="heatmap-section">
+      <div class="section-title">프로토콜 순이익 히트맵 — OF 요율 × 거래량</div>
+      <div class="section-sub">셀 클릭 시 해당 값으로 슬라이더 자동 이동 | 금색 테두리 = 현재 선택 | 초록 = 이익 / 빨강 = 손실</div>
+      <div class="heatmap-scroll">
+        <canvas id="heatmapCanvas"></canvas>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW -->
+    <div class="charts-row">
+      <div class="chart-panel">
+        <div class="section-title">거래량별 순이익 추이 (주요 OF 요율 5종)</div>
+        <div class="section-sub">점선: 현재 거래량 | 금 수평선: 현재 이익($124,164)</div>
+        <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+      </div>
+      <div class="chart-panel">
+        <div class="section-title">수익 구성 비교 — 현재 구조 vs 선택 시나리오</div>
+        <div class="section-sub">위 = 수수료 수입 (OF · CF · LiqP) | 아래 = 플랫폼 비용 | ◆ 마름모 = 순이익</div>
+        <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA CONSTANTS
+// ═══════════════════════════════════════════════════════
+const BASE_NOTIONAL = 2217279651;
+const CURR_OPEN_FEE = 221728;
+const CURR_PROFIT   = 124164;
+const CLOSING_FEE   = 263098;
+const LIQ_PENALTY   = 85531;
+const USER_PNL      = -240343;
+const REBATE_TOTAL  = -120620; // negative = platform pays
+const REWARD_TOTAL  = -82321;  // negative = platform pays
+const CREDIT_TOTAL  = -712;
+const NON_OF_BASE   = -97564;  // CURR_PROFIT - CURR_OPEN_FEE
+
+const HEATMAP_OF  = [0.001,0.002,0.003,0.005,0.007,0.010,0.012,0.015,0.020];
+const HEATMAP_VOL = [0.3,0.5,0.75,1.0,1.5,2.0,3.0,5.0,7.0,10.0];
+const LINE_OF     = [0.003,0.005,0.008,0.010,0.015];
+const LINE_VOLS   = [0.3,0.5,0.75,1.0,1.25,1.5,2.0,2.5,3.0,4.0,5.0,7.0,10.0];
+const LINE_COLORS = ['#26C6DA','#4CAF82','#F4B942','#4A90D9','#E05252'];
+const LINE_LABELS = ['OF 0.003%','OF 0.005%','OF 0.008%','★ 0.010% (현재)','OF 0.015%'];
+
+const PRESETS = [
+  {of:0.010,vol:1.0,rebate:true, reward:true,  label:'현재 구조'},
+  {of:0.005,vol:1.0,rebate:true, reward:true,  label:'OF 50% 인하'},
+  {of:0.010,vol:1.0,rebate:true, reward:false, label:'리워드 제거'},
+  {of:0.010,vol:1.0,rebate:false,reward:false, label:'리베이트+리워드 제거'},
+  {of:0.005,vol:1.0,rebate:false,reward:false, label:'공격적 인하'},
+  {of:0.010,vol:10.0,rebate:true,reward:true,  label:'10x 거래량 성장'},
+];
+
+// App state
+let S = { of:0.010, vol:1.0, rebate:true, reward:true };
+
+// ═══════════════════════════════════════════════════════
+// SIMULATION CORE
+// ═══════════════════════════════════════════════════════
+function nonOf(rebate, reward) {
+  let n = NON_OF_BASE;
+  if (!rebate) n -= REBATE_TOTAL; // += 120,620
+  if (!reward) n -= REWARD_TOTAL; // += 82,321
+  return n;
+}
+
+function sim(vol, ofRate, rebate, reward) {
+  const nof   = nonOf(rebate, reward);
+  const notional = BASE_NOTIONAL * vol;
+  const ofRev    = notional * ofRate;
+  const nofP     = nof * vol;
+  const profit   = ofRev + nofP;
+  const bep      = nof < 0 ? (-nof / BASE_NOTIONAL * 100) : null;
+  return { notional, ofRev, nofP, profit, bep, nof };
+}
+
+// ═══════════════════════════════════════════════════════
+// FORMATTING
+// ═══════════════════════════════════════════════════════
+function fmtK(n) {
+  const a = Math.abs(n);
+  const s = n < 0 ? '-' : '';
+  if (a >= 1e6) return `${s}$${(a/1e6).toFixed(2)}M`;
+  if (a >= 1e3) return `${s}$${Math.round(a/1000)}K`;
+  return `${s}$${Math.round(a)}`;
+}
+function fmtFull(n) {
+  const a = Math.abs(n), s = n<0?'-':'';
+  if (a>=1e6) return `${s}$${(a/1e6).toFixed(3)}M`;
+  return `${s}$${Math.round(a).toLocaleString()}`;
+}
+function fmtB(n) { return `$${(n/1e9).toFixed(3)}B`; }
+function fmtPct(n) { return n.toFixed(4)+'%'; }
+function sign(n) { return n>=0?'+':''; }
+
+// ═══════════════════════════════════════════════════════
+// KPI UPDATE
+// ═══════════════════════════════════════════════════════
+function updateKPIs() {
+  const { notional, ofRev, nofP, profit, bep, nof } = sim(S.vol, S.of/100, S.rebate, S.reward);
+  const delta    = profit - CURR_PROFIT;
+  const deltaPct = delta / Math.abs(CURR_PROFIT) * 100;
+
+  // Profit
+  const pe = document.getElementById('kpi-profit');
+  pe.textContent = fmtFull(profit);
+  pe.className = 'kpi-val ' + (profit >= 0 ? 'c-green' : 'c-red');
+  document.getElementById('kpi-profit-sub').textContent = `OF ${S.of.toFixed(3)}% × ${S.vol.toFixed(1)}x`;
+
+  // OF Revenue
+  document.getElementById('kpi-of').textContent = fmtFull(ofRev);
+  document.getElementById('kpi-of-sub').textContent = `명목 거래량: ${fmtB(notional)}`;
+
+  // Non-OF
+  const ne = document.getElementById('kpi-nonof');
+  ne.textContent = fmtFull(nofP);
+  ne.className = 'kpi-val ' + (nofP >= 0 ? 'c-green' : 'c-red');
+  document.getElementById('kpi-nonof-sub').textContent = `단위: ${sign(nof)}${Math.round(nof).toLocaleString()}/1x`;
+
+  // BEP
+  const be = document.getElementById('kpi-bep');
+  if (bep === null) {
+    be.textContent = 'BEP 없음'; be.className = 'kpi-val c-green';
+    document.getElementById('kpi-bep-sub').textContent = 'OF 없어도 이익 가능';
+  } else {
+    be.textContent = fmtPct(bep); be.className = 'kpi-val c-gold';
+    document.getElementById('kpi-bep-sub').textContent = `현재 대비 ${(bep/0.010*100).toFixed(0)}% 수준`;
+  }
+
+  // Delta
+  const de = document.getElementById('kpi-delta');
+  const isBase = Math.abs(delta) < 1;
+  de.textContent = isBase ? '±$0' : sign(delta)+fmtFull(delta);
+  de.className   = 'kpi-val ' + (isBase ? 'c-muted' : delta>=0 ? 'c-green' : 'c-red');
+  const dpe = document.getElementById('kpi-delta-pct');
+  dpe.textContent = isBase ? '기준 시나리오' : `${sign(deltaPct)}${deltaPct.toFixed(1)}% vs 현재`;
+  dpe.style.color = isBase ? 'var(--muted)' : delta>=0 ? 'var(--green)' : 'var(--red)';
+
+  // Sidebar info box
+  document.getElementById('ib-of').textContent      = S.of.toFixed(3)+'%';
+  document.getElementById('ib-vol').textContent     = S.vol.toFixed(1)+'x';
+  document.getElementById('ib-notional').textContent= fmtB(notional);
+  const nie = document.getElementById('ib-nonof');
+  nie.textContent = (nof>=0?'+':'') + '$'+Math.round(Math.abs(nof)).toLocaleString();
+  nie.style.color = nof>=0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('ib-bep').textContent = bep===null ? 'N/A (양수)' : fmtPct(bep);
+
+  const rebateSave = S.rebate ? 0 : Math.abs(REBATE_TOTAL) * S.vol;
+  const rewardSave = S.reward ? 0 : Math.abs(REWARD_TOTAL) * S.vol;
+  document.getElementById('ib-rebate-save').textContent = rebateSave===0 ? '$0' : '+'+fmtFull(rebateSave);
+  document.getElementById('ib-reward-save').textContent = rewardSave===0 ? '$0' : '+'+fmtFull(rewardSave);
+
+  // Display values
+  document.getElementById('of-display').textContent  = S.of.toFixed(3)+'%';
+  document.getElementById('vol-display').textContent = S.vol.toFixed(1)+'x';
+
+  // Sidebar note
+  updateSidebarNote(profit, bep, delta);
+}
+
+function updateSidebarNote(profit, bep, delta) {
+  const el = document.getElementById('sidebar-note');
+  let msg = '';
+  if (!S.rebate && !S.reward) {
+    msg = bep===null
+      ? '✅ Rebate+Reward 제거 시 OF가 0%여도 이익 발생 가능한 구조.'
+      : `Rebate+Reward 제거로 Non-OF 이익이 크게 개선됩니다. BEP: ${fmtPct(bep)}.`;
+  } else if (S.of < 0.005) {
+    msg = profit<0
+      ? `⚠️ OF ${S.of.toFixed(3)}%는 현재 거래량에서 손실 구간입니다.`
+      : `OF ${S.of.toFixed(3)}%: 수익 유지 가능하나 마진이 얇습니다.`;
+  } else if (S.vol >= 5) {
+    msg = `거래량 ${S.vol.toFixed(1)}x에서 이익 ${fmtFull(profit)}. 고성장 시나리오.`;
+  } else if (delta < 0) {
+    msg = `현재 대비 ${fmtFull(delta)} 감소. 거래량 증가 또는 비용 절감으로 보완 필요.`;
+  } else {
+    msg = '슬라이더와 토글을 조작해서 다양한 시나리오를 탐색해보세요.';
+  }
+  el.textContent = msg;
+}
+
+// ═══════════════════════════════════════════════════════
+// HEATMAP
+// ═══════════════════════════════════════════════════════
+const CELL_W = 96, CELL_H = 36, LABEL_W = 56, LABEL_H = 30;
+
+function lerpColor(t, r1,g1,b1, r2,g2,b2) {
+  return `rgba(${Math.round(r1+(r2-r1)*t)},${Math.round(g1+(g2-g1)*t)},${Math.round(b1+(b2-b1)*t)},1)`;
+}
+
+function profitColor(p) {
+  if (p >= 0) {
+    const t = Math.min(p / 2000000, 1);
+    return lerpColor(t, 22,45,35, 40,170,100);
+  } else {
+    const t = Math.min(Math.abs(p) / 300000, 1);
+    return lerpColor(t, 45,25,25, 200,40,40);
+  }
+}
+
+function drawHeatmap() {
+  const canvas = document.getElementById('heatmapCanvas');
+  const ctx    = canvas.getContext('2d');
+  const cols   = HEATMAP_OF.length;
+  const rows   = HEATMAP_VOL.length;
+  const W      = LABEL_W + cols * CELL_W;
+  const H      = LABEL_H + rows * CELL_H;
+
+  canvas.width  = W;
+  canvas.height = H;
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#131928';
+  ctx.fillRect(0, 0, W, H);
+
+  // Column headers (OF rates)
+  HEATMAP_OF.forEach((r, ci) => {
+    const x = LABEL_W + ci * CELL_W + CELL_W / 2;
+    const isSel = Math.abs(r - S.of) < 0.0001;
+    ctx.fillStyle = isSel ? '#F4B942' : '#6B7DB3';
+    ctx.font = `${isSel?'bold ':''}10px Inter,system-ui,sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.toFixed(3)+'%', x, LABEL_H/2);
+  });
+
+  // Row headers (Volume)
+  HEATMAP_VOL.forEach((v, ri) => {
+    const y = LABEL_H + ri * CELL_H + CELL_H / 2;
+    const isSel = isNearVol(v);
+    ctx.fillStyle = isSel ? '#F4B942' : '#6B7DB3';
+    ctx.font = `${isSel?'bold ':''}10px Inter,system-ui,sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(v.toFixed(2)+'x', LABEL_W - 5, y);
+  });
+
+  // Cells
+  HEATMAP_VOL.forEach((v, ri) => {
+    HEATMAP_OF.forEach((r, ci) => {
+      const { profit } = sim(v, r/100, S.rebate, S.reward);
+      const x = LABEL_W + ci * CELL_W;
+      const y = LABEL_H + ri * CELL_H;
+      const isSel = isNearVol(v) && Math.abs(r - S.of) < 0.0001;
+
+      // Background
+      ctx.fillStyle = profitColor(profit);
+      ctx.fillRect(x+1, y+1, CELL_W-2, CELL_H-2);
+
+      // Label text
+      const txt = heatmapLabel(profit);
+      ctx.fillStyle = Math.abs(profit) > 80000 ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.75)';
+      ctx.font = '9px Inter,system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, x + CELL_W/2, y + CELL_H/2);
+
+      // Selection highlight
+      if (isSel) {
+        ctx.save();
+        ctx.shadowColor = '#F4B942';
+        ctx.shadowBlur  = 10;
+        ctx.strokeStyle = '#F4B942';
+        ctx.lineWidth   = 2.5;
+        ctx.strokeRect(x+1.5, y+1.5, CELL_W-3, CELL_H-3);
+        ctx.restore();
+      }
+    });
+  });
+}
+
+function isNearVol(v) {
+  // Find closest heatmap vol to current state vol
+  let best = HEATMAP_VOL[0], bestD = Infinity;
+  HEATMAP_VOL.forEach(hv => { const d=Math.abs(hv-S.vol); if(d<bestD){bestD=d;best=hv;} });
+  return Math.abs(v - best) < 0.001;
+}
+
+function heatmapLabel(p) {
+  const a = Math.abs(p), s = p<0?'-':'';
+  if (a >= 1e6) return `${s}$${(a/1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${s}$${Math.round(a/1000)}K`;
+  return `${s}$${Math.round(a)}`;
+}
+
+// Heatmap interaction
+document.getElementById('heatmapCanvas').addEventListener('click', (e) => {
+  const canvas = document.getElementById('heatmapCanvas');
+  const rect   = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const px = (e.clientX - rect.left) * scaleX - LABEL_W;
+  const py = (e.clientY - rect.top)  * scaleY - LABEL_H;
+  if (px < 0 || py < 0) return;
+  const ci = Math.floor(px / CELL_W);
+  const ri = Math.floor(py / CELL_H);
+  if (ci < 0 || ci >= HEATMAP_OF.length || ri < 0 || ri >= HEATMAP_VOL.length) return;
+
+  S.of  = HEATMAP_OF[ci];
+  S.vol = HEATMAP_VOL[ri];
+  document.getElementById('of-slider').value  = Math.round(S.of  * 1000);
+  document.getElementById('vol-slider').value = Math.round(S.vol * 10);
+  updateAll();
+  updatePresetHL();
+});
+
+// Heatmap tooltip
+document.getElementById('heatmapCanvas').addEventListener('mousemove', (e) => {
+  const canvas = document.getElementById('heatmapCanvas');
+  const rect   = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const px = (e.clientX - rect.left) * scaleX - LABEL_W;
+  const py = (e.clientY - rect.top)  * scaleY - LABEL_H;
+  const tt = document.getElementById('hm-tooltip');
+
+  if (px < 0 || py < 0) { tt.style.display='none'; return; }
+  const ci = Math.floor(px / CELL_W);
+  const ri = Math.floor(py / CELL_H);
+  if (ci < 0 || ci >= HEATMAP_OF.length || ri < 0 || ri >= HEATMAP_VOL.length) { tt.style.display='none'; return; }
+
+  const r = HEATMAP_OF[ci], v = HEATMAP_VOL[ri];
+  const { profit, bep } = sim(v, r/100, S.rebate, S.reward);
+  document.getElementById('tt-coords').textContent = `OF ${r.toFixed(3)}%  ×  거래량 ${v.toFixed(2)}x`;
+  const tv = document.getElementById('tt-val');
+  tv.textContent = fmtFull(profit);
+  tv.style.color = profit >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('tt-note').textContent = bep===null ? `BEP 없음 (Non-OF 양수)` : `BEP OF요율: ${fmtPct(bep)}`;
+  tt.style.display = 'block';
+  tt.style.left = (e.clientX + 14) + 'px';
+  tt.style.top  = (e.clientY - 10) + 'px';
+});
+document.getElementById('heatmapCanvas').addEventListener('mouseleave', () => {
+  document.getElementById('hm-tooltip').style.display = 'none';
+});
+
+// ═══════════════════════════════════════════════════════
+// LINE CHART
+// ═══════════════════════════════════════════════════════
+let lineChart = null;
+
+const refLinesPlugin = {
+  id: 'refLines',
+  afterDraw(chart) {
+    const { ctx: c, chartArea: ca, scales } = chart;
+    if (!ca) return;
+    // Zero line
+    if (scales.y.min < 0) {
+      const zy = scales.y.getPixelForValue(0);
+      if (zy >= ca.top && zy <= ca.bottom) {
+        c.save(); c.beginPath();
+        c.moveTo(ca.left, zy); c.lineTo(ca.right, zy);
+        c.strokeStyle='rgba(255,255,255,0.15)'; c.lineWidth=1; c.stroke(); c.restore();
+      }
+    }
+    // Current profit reference
+    try {
+      const py = scales.y.getPixelForValue(CURR_PROFIT);
+      if (py >= ca.top && py <= ca.bottom) {
+        c.save(); c.beginPath();
+        c.moveTo(ca.left, py); c.lineTo(ca.right, py);
+        c.strokeStyle='rgba(244,185,66,0.5)'; c.lineWidth=1.5;
+        c.setLineDash([5,4]); c.stroke();
+        c.fillStyle='rgba(244,185,66,0.8)'; c.font='9px Inter,system-ui,sans-serif';
+        c.textAlign='right'; c.textBaseline='bottom';
+        c.fillText('현재 이익 ▶', ca.right-3, py-2);
+        c.setLineDash([]); c.restore();
+      }
+    } catch(e){}
+    // Current volume vertical
+    try {
+      const vx = scales.x.getPixelForValue(S.vol);
+      if (vx >= ca.left && vx <= ca.right) {
+        c.save(); c.beginPath();
+        c.moveTo(vx, ca.top); c.lineTo(vx, ca.bottom);
+        c.strokeStyle='rgba(244,185,66,0.6)'; c.lineWidth=2;
+        c.setLineDash([6,3]); c.stroke();
+        c.fillStyle='rgba(244,185,66,0.8)'; c.font='9px Inter,system-ui,sans-serif';
+        c.textAlign='center'; c.textBaseline='top';
+        c.fillText('▼ '+S.vol.toFixed(1)+'x', vx, ca.top+3);
+        c.setLineDash([]); c.restore();
+      }
+    } catch(e){}
+  }
+};
+
+function buildLineDatasets() {
+  return LINE_OF.map((rate, i) => ({
+    label: LINE_LABELS[i],
+    data: LINE_VOLS.map(v => ({ x:v, y: sim(v, rate/100, S.rebate, S.reward).profit })),
+    borderColor: LINE_COLORS[i],
+    backgroundColor:'transparent',
+    borderWidth: rate===0.010 ? 2.5 : 1.5,
+    pointRadius:0, pointHoverRadius:4,
+    tension:0.35,
+  }));
+}
+
+function initLineChart() {
+  const ctx = document.getElementById('lineChart').getContext('2d');
+  lineChart = new Chart(ctx, {
+    type:'line',
+    data:{ datasets: buildLineDatasets() },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{ duration:180 },
+      interaction:{ mode:'index', intersect:false },
+      scales:{
+        x:{ type:'linear', min:0.3, max:10,
+            title:{ display:true, text:'거래량 배수', color:'#6B7DB3', font:{size:9} },
+            grid:{ color:'rgba(30,45,69,0.9)' },
+            ticks:{ color:'#6B7DB3', font:{size:9}, callback:v=>v+'x' }},
+        y:{ title:{ display:true, text:'순이익 ($)', color:'#6B7DB3', font:{size:9} },
+            grid:{ color:'rgba(30,45,69,0.9)' },
+            ticks:{ color:'#6B7DB3', font:{size:9},
+                    callback:v=>{ const a=Math.abs(v),s=v<0?'-':''; return a>=1e6?`${s}$${(a/1e6).toFixed(1)}M`:a>=1e3?`${s}$${Math.round(a/1e3)}K`:`${s}$${v}`; }}}
+      },
+      plugins:{
+        legend:{ labels:{ color:'#6B7DB3', font:{size:9}, boxWidth:14, padding:8 }},
+        tooltip:{ backgroundColor:'#162035', borderColor:'#1e2d45', borderWidth:1,
+                  callbacks:{ label:c=>` ${c.dataset.label}: ${fmtFull(c.parsed.y)}` }},
+        refLines:{}
+      }
+    },
+    plugins:[ refLinesPlugin ]
+  });
+}
+
+function updateLineChart() {
+  if (!lineChart) return;
+  lineChart.data.datasets = buildLineDatasets();
+  lineChart.update('none');
+}
+
+// ═══════════════════════════════════════════════════════
+// BAR CHART (Stacked Comparison)
+// ═══════════════════════════════════════════════════════
+// 수입(양수 스택): Open Fee / Closing Fee / Liq Penalty
+// 비용(음수 스택): User PnL 손실 / Rebate / Reward
+// 순이익 라인: 혼합 차트로 오버레이
+let barChart = null;
+
+function barComps(ofRate, rebate, reward, vol) {
+  const nof = nonOf(rebate, reward);
+  const notional = BASE_NOTIONAL * vol;
+  return {
+    of: notional * ofRate,
+    cf: CLOSING_FEE * vol,
+    lp: LIQ_PENALTY * vol,
+    up: USER_PNL * vol,                             // 음수 (플랫폼 손실)
+    rb: rebate ? REBATE_TOTAL * vol : 0,            // 음수 (지출)
+    rw: reward ? REWARD_TOTAL * vol : 0,            // 음수 (지출)
+    net: notional * ofRate + nof * vol,
+  };
+}
+
+function buildBarData() {
+  const c = barComps(0.010/100, true, true, S.vol);
+  const s = barComps(S.of/100, S.rebate, S.reward, S.vol);
+  const labels = ['현재 구조\n(OF 0.010%)', '선택 시나리오'];
+
+  return {
+    labels,
+    datasets: [
+      // ── 수입 레이어 (양수, 위로 쌓임)
+      { type:'bar', label:'Open Fee',    data:[c.of, s.of], backgroundColor:'#4A90D9BB', borderColor:'#4A90D9', borderWidth:1, stack:'s' },
+      { type:'bar', label:'Closing Fee', data:[c.cf, s.cf], backgroundColor:'#4CAF82BB', borderColor:'#4CAF82', borderWidth:1, stack:'s' },
+      { type:'bar', label:'Liq Penalty', data:[c.lp, s.lp], backgroundColor:'#26C6DABB', borderColor:'#26C6DA', borderWidth:1, stack:'s' },
+      // ── 비용 레이어 (음수, 아래로 쌓임)
+      { type:'bar', label:'User PnL 손실', data:[c.up, s.up], backgroundColor:'#E05252BB', borderColor:'#E05252', borderWidth:1, stack:'s' },
+      { type:'bar', label:'Rebate 지출',   data:[c.rb, s.rb], backgroundColor:'#F4B942BB', borderColor:'#F4B942', borderWidth:1, stack:'s' },
+      { type:'bar', label:'Reward 지출',   data:[c.rw, s.rw], backgroundColor:'#9575CDBB', borderColor:'#9575CD', borderWidth:1, stack:'s' },
+      // ── 순이익 포인트 (라인 오버레이)
+      { type:'line', label:'순이익', data:[c.net, s.net],
+        borderColor:'#F4B942', backgroundColor:'#F4B94233',
+        pointRadius:8, pointHoverRadius:10,
+        pointStyle:'rectRot', pointBorderWidth:2,
+        borderWidth:2, borderDash:[4,4],
+        fill:false, tension:0, order:0 },
+    ]
+  };
+}
+
+function initBarChart() {
+  const ctx = document.getElementById('barChart').getContext('2d');
+  barChart = new Chart(ctx, {
+    type:'bar',
+    data: buildBarData(),
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{ duration:180 },
+      scales:{
+        x:{ stacked:true, grid:{ display:false },
+            ticks:{ color:'#8B9DC3', font:{size:10}, maxRotation:0 }},
+        y:{ stacked:true, grid:{ color:'rgba(30,45,69,0.9)' },
+            ticks:{ color:'#6B7DB3', font:{size:9},
+                    callback:v=>{ const a=Math.abs(v),s=v<0?'-':''; return a>=1e3?`${s}$${Math.round(a/1e3)}K`:`${s}$${Math.round(v)}`; }}}
+      },
+      plugins:{
+        legend:{ labels:{ color:'#6B7DB3', font:{size:9}, boxWidth:10, padding:6,
+                          filter: item => item.text !== 'User PnL 손실' || true }},
+        tooltip:{ backgroundColor:'#162035', borderColor:'#1e2d45', borderWidth:1,
+                  callbacks:{
+                    label: c => {
+                      const v = c.parsed.y;
+                      const sign = v >= 0 ? '+' : '';
+                      return ` ${c.dataset.label}: ${sign}${fmtFull(v)}`;
+                    }
+                  }}
+      }
+    }
+  });
+}
+
+function updateBarChart() {
+  if (!barChart) return;
+  barChart.data = buildBarData();
+  barChart.update('none');
+}
+
+// ═══════════════════════════════════════════════════════
+// EVENT HANDLERS
+// ═══════════════════════════════════════════════════════
+function onInput() {
+  S.of     = parseInt(document.getElementById('of-slider').value)  / 1000;
+  S.vol    = parseInt(document.getElementById('vol-slider').value)  / 10;
+  S.rebate = document.getElementById('rebate-chk').checked;
+  S.reward = document.getElementById('reward-chk').checked;
+  document.getElementById('rebate-row').classList.toggle('disabled', !S.rebate);
+  document.getElementById('reward-row').classList.toggle('disabled', !S.reward);
+  updateAll();
+  updatePresetHL();
+}
+
+function applyPreset(i) {
+  const p = PRESETS[i];
+  S.of=p.of; S.vol=p.vol; S.rebate=p.rebate; S.reward=p.reward;
+  document.getElementById('of-slider').value  = Math.round(p.of  * 1000);
+  document.getElementById('vol-slider').value = Math.round(p.vol * 10);
+  document.getElementById('rebate-chk').checked = p.rebate;
+  document.getElementById('reward-chk').checked = p.reward;
+  document.getElementById('rebate-row').classList.toggle('disabled', !p.rebate);
+  document.getElementById('reward-row').classList.toggle('disabled', !p.reward);
+  updateAll();
+  updatePresetHL();
+}
+
+function updatePresetHL() {
+  PRESETS.forEach((p,i) => {
+    const btn = document.getElementById('pb'+i);
+    const match = Math.abs(p.of-S.of)<0.0001 && Math.abs(p.vol-S.vol)<0.06 &&
+                  p.rebate===S.rebate && p.reward===S.reward;
+    btn.classList.toggle('active', match);
+  });
+}
+
+function updateAll() {
+  updateKPIs();
+  drawHeatmap();
+  updateLineChart();
+  updateBarChart();
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+  Chart.defaults.color      = '#6B7DB3';
+  Chart.defaults.borderColor = '#1e2d45';
+
+  updateKPIs();
+  drawHeatmap();
+  initLineChart();
+  initBarChart();
+  applyPreset(0); // start on "현재 구조"
+});
+
+window.addEventListener('resize', () => {
+  drawHeatmap();
+  if (lineChart) lineChart.resize();
+  if (barChart)  barChart.resize();
+});
+</script>
+</body>
+</html>
